@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Birthday Countdown & Timer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: linear-gradient(135deg, #141e30, #243b55);
+      color: #ffffff;
+    }
+
+    .container {
+      background: rgba(0, 0, 0, 0.35);
+      padding: 24px 20px 28px;
+      border-radius: 16px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      opacity: 0.85;
+      margin-bottom: 14px;
+    }
+
+    .age {
+      font-size: 1rem;
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    .mode {
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+      opacity: 0.9;
+    }
+
+    .next-bday {
+      font-size: 0.85rem;
+      margin-bottom: 16px;
+      opacity: 0.85;
+    }
+
+    .label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      opacity: 0.8;
+      margin-top: 8px;
+      margin-bottom: 4px;
+    }
+
+    .timer,
+    .clock {
+      font-family: "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 2rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      background: rgba(0, 0, 0, 0.45);
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      display: inline-block;
+      min-width: 230px;
+      margin-bottom: 6px;
+    }
+
+    .timer span,
+    .clock span {
+      display: inline-block;
+      min-width: 55px;
+      text-align: center;
+    }
+
+    .footer-note {
+      margin-top: 12px;
+      font-size: 0.75rem;
+      opacity: 0.7;
+    }
+
+    @media (max-width: 480px) {
+      .container {
+        padding: 20px 16px 22px;
+      }
+
+      h1 {
+        font-size: 1.4rem;
+      }
+
+      .timer,
+      .clock {
+        font-size: 1.7rem;
+        min-width: 200px;
+      }
+
+      .timer span,
+      .clock span {
+        min-width: 48px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Birthday Timer</h1>
+    <div class="subtitle">Birthday: 5 December 2005</div>
+
+    <div class="age" id="ageDisplay">Current age: -- years</div>
+    <div class="mode" id="modeDisplay">Mode: —</div>
+    <div class="next-bday" id="nextBirthdayDisplay">Next birthday: —</div>
+
+    <div class="label">Device Time</div>
+    <div class="clock">
+      <span id="curHour">--</span>:
+      <span id="curMin">--</span>:
+      <span id="curSec">--</span>
+    </div>
+
+    <div class="label" id="timerLabel">Time left for birthday</div>
+    <div class="timer">
+      <span id="tHour">--</span>:
+      <span id="tMin">--</span>:
+      <span id="tSec">--</span>
+    </div>
+
+    <div class="footer-note">
+      Live, based on your device's current time
+    </div>
+  </div>
+
+  <script>
+    const BIRTH_YEAR = 2005;
+    const BIRTH_MONTH = 11; // December (0 = Jan, 11 = Dec)
+    const BIRTH_DAY = 5;
+
+    function getCurrentAge(now) {
+      let age = now.getFullYear() - BIRTH_YEAR;
+      const m = now.getMonth();
+      const d = now.getDate();
+
+      // Subtract 1 if birthday not reached yet this year
+      if (m < BIRTH_MONTH || (m === BIRTH_MONTH && d < BIRTH_DAY)) {
+        age--;
+      }
+      return age;
+    }
+
+    function nextBirthdayTarget(now) {
+      const year = now.getFullYear();
+      let target = new Date(year, BIRTH_MONTH, BIRTH_DAY, 0, 0, 0, 0);
+
+      if (now.getTime() < target.getTime()) {
+        // Upcoming 5 Dec this year
+        return target;
+      }
+
+      // if today is 5 Dec, we are in birthday mode (handled outside)
+      // If after 5 Dec, go to next year
+      if (!(now.getMonth() === BIRTH_MONTH && now.getDate() === BIRTH_DAY)) {
+        target = new Date(year + 1, BIRTH_MONTH, BIRTH_DAY, 0, 0, 0, 0);
+      }
+
+      return target;
+    }
+
+    function formatDateTimeForDisplay(date) {
+      const day = date.getDate();
+      const year = date.getFullYear();
+      const months = [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+      ];
+      const monthName = months[date.getMonth()];
+      return `${day} ${monthName} ${year} · 00:00`;
+    }
+
+    function pad2(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function updateTimer() {
+      const now = new Date();
+
+      // ----- Show real-time clock -----
+      const curH = now.getHours();
+      const curM = now.getMinutes();
+      const curS = now.getSeconds();
+      document.getElementById("curHour").textContent = pad2(curH);
+      document.getElementById("curMin").textContent = pad2(curM);
+      document.getElementById("curSec").textContent = pad2(curS);
+
+      // ----- Age -----
+      const age = getCurrentAge(now);
+      document.getElementById("ageDisplay").textContent =
+        `Current age: ${age} year${age === 1 ? "" : "s"}`;
+
+      const isBirthday =
+        now.getMonth() === BIRTH_MONTH && now.getDate() === BIRTH_DAY;
+
+      const modeDisplay = document.getElementById("modeDisplay");
+      const timerLabel = document.getElementById("timerLabel");
+      const nextBirthdayDisplay = document.getElementById("nextBirthdayDisplay");
+
+      if (isBirthday) {
+        // ----- BIRTHDAY MODE: reverse timer (count UP from 00:00) -----
+        modeDisplay.textContent = "Mode: Birthday (reverse timer)";
+        timerLabel.textContent = "Time birthday gonna startstarted";
+
+        const startOfBirthday = new Date(
+          now.getFullYear(),
+          BIRTH_MONTH,
+          BIRTH_DAY,
+          0, 0, 0, 0
+        );
+
+        const diffMs = now.getTime() - startOfBirthday.getTime();
+        const totalSeconds = Math.floor(diffMs / 1000);
+
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+
+        document.getElementById("tHour").textContent = pad2(hours);
+        document.getElementById("tMin").textContent = pad2(minutes);
+        document.getElementById("tSec").textContent = pad2(seconds);
+
+        nextBirthdayDisplay.textContent = "Happy Birthday! 🎉 Enjoy your day!";
+      } else {
+        // ----- COUNTDOWN MODE -----
+        modeDisplay.textContent = "Mode: Countdown to next birthday";
+        timerLabel.textContent = "Time left for birthday";
+
+        const target = nextBirthdayTarget(now);
+        const diffMs = target.getTime() - now.getTime();
+        const totalSeconds = Math.max(0, Math.floor(diffMs / 1000));
+
+        // total hours (can be more than 24)
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+
+        document.getElementById("tHour").textContent = pad2(hours);
+        document.getElementById("tMin").textContent = pad2(minutes);
+        document.getElementById("tSec").textContent = pad2(seconds);
+
+        nextBirthdayDisplay.textContent =
+          "Next birthday: " + formatDateTimeForDisplay(target);
+      }
+    }
+
+    // Initial run + update every second
+    updateTimer();
+    setInterval(updateTimer, 1000);
+  </script>
+</body>
+</html>
